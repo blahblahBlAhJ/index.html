@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ping Pong PWA</title>
+<style>
+body { margin: 0; background: black; display: flex; justify-content: center; align-items: center; height: 100vh; }
+canvas { border: 2px solid white; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Game settings
+let paddleWidth = 10, paddleHeight = 100;
+let playerY = (canvas.height - paddleHeight) / 2;
+let aiY = playerY;
+let ballX = canvas.width / 2, ballY = canvas.height / 2;
+let ballRadius = 8;
+let ballSpeedX = 5, ballSpeedY = 4;
+let playerScore = 0, aiScore = 0;
+let winningScore = 5;
+
+// Sounds
+const hitSound = new Audio("https://freesound.org/data/previews/82/82921_1022651-lq.mp3");
+const scoreSound = new Audio("https://freesound.org/data/previews/256/256113_3263906-lq.mp3");
+
+// Draw functions
+function drawRect(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+function drawCircle(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2, false);
+  ctx.closePath();
+  ctx.fill();
+}
+function drawNet() {
+  for (let i = 0; i < canvas.height; i += 20) {
+    drawRect(canvas.width/2 - 1, i, 2, 10, "white");
+  }
+}
+function draw() {
+  drawRect(0, 0, canvas.width, canvas.height, "black");
+  drawNet();
+  drawRect(0, playerY, paddleWidth, paddleHeight, "white");
+  drawRect(canvas.width - paddleWidth, aiY, paddleWidth, paddleHeight, "white");
+  drawCircle(ballX, ballY, ballRadius, "white");
+  ctx.fillStyle = "white";
+  ctx.font = "24px Arial";
+  ctx.fillText(playerScore, canvas.width / 4, 30);
+  ctx.fillText(aiScore, canvas.width * 3 / 4, 30);
+}
+
+// Ball movement
+function moveBall() {
+  ballX += ballSpeedX;
+  ballY += ballSpeedY;
+
+  if (ballY + ballRadius > canvas.height || ballY - ballRadius < 0) ballSpeedY = -ballSpeedY;
+
+  // Player paddle
+  if (ballX - ballRadius < paddleWidth) {
+    if (ballY > playerY && ballY < playerY + paddleHeight) {
+      ballSpeedX = -ballSpeedX;
+      hitSound.play();
+    } else {
+      aiScore++;
+      scoreSound.play();
+      resetBall();
+    }
+  }
+
+  // AI paddle
+  if (ballX + ballRadius > canvas.width - paddleWidth) {
+    if (ballY > aiY && ballY < aiY + paddleHeight) {
+      ballSpeedX = -ballSpeedX;
+      hitSound.play();
+    } else {
+      playerScore++;
+      scoreSound.play();
+      resetBall();
+    }
+  }
+}
+
+// Reset ball
+function resetBall() {
+  ballX = canvas.width / 2;
+  ballY = canvas.height / 2;
+  ballSpeedX = -ballSpeedX;
+  ballSpeedY = 4;
+  if (playerScore >= winningScore || aiScore >= winningScore) {
+    playerScore = 0; aiScore = 0;
+  }
+}
+
+// AI movement
+function moveAI() {
+  let centerPaddle = aiY + paddleHeight / 2;
+  if (centerPaddle < ballY - 20) aiY += 5;
+  else if (centerPaddle > ballY + 20) aiY -= 5;
+}
+
+// Player movement
+canvas.addEventListener("mousemove", evt => {
+  let rect = canvas.getBoundingClientRect();
+  playerY = evt.clientY - rect.top - paddleHeight / 2;
+});
+
+// Mobile touch controls
+canvas.addEventListener("touchmove", evt => {
+  evt.preventDefault();
+  let rect = canvas.getBoundingClientRect();
+  playerY = evt.touches[0].clientY - rect.top - paddleHeight / 2;
+}, {passive:false});
+
+// Game loop
+function gameLoop() {
+  draw();
+  moveBall();
+  moveAI();
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+// PWA manifest + service worker
+const manifest = {
+  "name": "Ping Pong PWA",
+  "short_name": "PingPong",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#ffffff",
+  "icons": [{"src":"https://cdn-icons-png.flaticon.com/512/2933/2933195.png","sizes":"192x192","type":"image/png"}]
+};
+const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+const manifestURL = URL.createObjectURL(manifestBlob);
+const link = document.createElement("link");
+link.rel = "manifest";
+link.href = manifestURL;
+document.head.appendChild(link);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register(URL.createObjectURL(new Blob([`
+    self.addEventListener('install', e => self.skipWaiting());
+    self.addEventListener('fetch', e => {});
+  `], {type: 'application/javascript'})));
+}
+</script>
+</body>
+</html>
